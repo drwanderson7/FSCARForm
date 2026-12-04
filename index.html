@@ -728,13 +728,30 @@
     /* Each section prints whole: if it won't fit, it moves to the next page instead of splitting */
     .card.sec-keep { break-inside: avoid; page-break-inside: avoid; }
     .card { overflow: visible; }
-    /* Empty action lists print ruled lines so the assignee can hand-write actions */
-    .action-list:empty {
-      display: block;
-      height: 66px;
-      background: repeating-linear-gradient(to bottom, transparent 0, transparent 21px, #9CA3AF 21px, #9CA3AF 22px);
+    /* ── HAND-COMPLETION: any blank writing area prints as evenly ruled lines ── */
+    .content .ruled.ruled {
+      display: block !important;
+      border: none !important;
+      border-radius: 0 !important;
+      background: repeating-linear-gradient(to bottom, transparent 0, transparent 23px, #B8BEC8 23px, #B8BEC8 24px) !important;
       -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      color: transparent !important;
+      resize: none;
+      margin-top: 4px;
     }
+    .content .ruled.ruled-2 { height: 48px !important; min-height: 48px !important; }
+    .content .ruled.ruled-3 { height: 72px !important; min-height: 72px !important; }
+    .content .ruled.ruled-4 { height: 96px !important; min-height: 96px !important; }
+    .action-list.print-blank > *, .action-item.print-hide { display: none !important; }
+    .action-list:empty, .action-list.print-blank { display: block; height: 72px; margin-top: 4px;
+      background: repeating-linear-gradient(to bottom, transparent 0, transparent 23px, #B8BEC8 23px, #B8BEC8 24px);
+      -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    /* "If YES, specify" always prints so it can be filled by hand */
+    #elsewhere-spec-row { display: flex !important; }
+    /* Type: print both choices as boxes so it can be marked by hand */
+    .action-block-label .badge { display: none !important; }
+    input[type="date"]::-webkit-calendar-picker-indicator { display: none !important; }
+    .type-print-label { white-space: pre !important; border: none !important; padding: 0 !important; text-align: left !important; font-size: 11px !important; letter-spacing: 0.04em !important; }
     /* Empty 5-Why rows get handwriting height */
     .why-row { min-height: 34px; }
     /* Attachments: never print the drop zone; drop the whole section when nothing is attached */
@@ -745,7 +762,10 @@
     /* Tighten Section 5 / 6 so the form stays on 2 pages */
     .action-block { margin-bottom: 8px !important; }
     #sec3 .action-block[style*="margin-top"] { margin-top: 10px !important; }
-    #sec5 .disp-btn { padding: 2px 4px; }
+    #sec5 .disp-btn { padding: 1px 4px; font-size: 9px; }
+    #sec5 .disposition-cell { gap: 2px; }
+    #sec6 .card-body > p { font-size: 10px; line-height: 1.4; }
+    .form-footer { break-inside: avoid; page-break-inside: avoid; }
     #sec5 .sig-cell { min-height: 40px; }
     #sec6 .card-body > p { margin-bottom: 6px !important; }
     #sec6 .field { margin-bottom: 8px !important; }
@@ -1351,7 +1371,9 @@
   // ── Type print label ──
   function updateTypePrintLabel() {
     const el = document.querySelector('input[name="type"]:checked');
-    document.getElementById('type-print-label').textContent = el ? el.value.toUpperCase() : 'INTERNAL';
+    const v = el ? el.value : '';
+    document.getElementById('type-print-label').textContent =
+      (v === 'Internal' ? '☒' : '☐') + ' INTERNAL    ' + (v === 'Vendor' ? '☒' : '☐') + ' VENDOR';
   }
 
   // ── Auto-resize textareas ──
@@ -1438,6 +1460,28 @@
     document.querySelectorAll('input[type="date"]').forEach(el => el.classList.toggle('print-empty', !el.value));
   }
   window.addEventListener('beforeprint', markEmptyDates);
+  // Blank writing areas print as ruled lines for hand completion
+  const RULED_FIELDS = { 'f-problem-print': 4, 'approval-notes': 2, 'voe-notes': 2 };
+  function markRuled() {
+    document.querySelectorAll('.ruled').forEach(el => el.classList.remove('ruled','ruled-2','ruled-3','ruled-4'));
+    Object.entries(RULED_FIELDS).forEach(([id, lines]) => {
+      const el = document.getElementById(id);
+      const val = el.tagName === 'TEXTAREA' ? el.value : el.textContent;
+      if (!val.trim()) el.classList.add('ruled', 'ruled-' + lines);
+    });
+    // Action lists with no text typed (including the default empty row) print as lines
+    ['st-list','lt-list'].forEach(id => {
+      const list = document.getElementById(id);
+      const hasText = [...list.querySelectorAll('textarea')].some(t => t.value.trim());
+      list.classList.toggle('print-blank', !hasText);
+      // Drop empty rows from print when other rows have text
+      list.querySelectorAll('.action-item').forEach(it => it.classList.toggle('print-hide', hasText && !it.querySelector('textarea').value.trim()));
+    });
+    const rc = document.getElementById('root-cause-stmt');
+    if (!rc.innerText.trim()) rc.classList.add('ruled', 'ruled-2');
+  }
+  window.addEventListener('beforeprint', markRuled);
+  window.addEventListener('afterprint', () => document.querySelectorAll('.ruled').forEach(el => el.classList.remove('ruled','ruled-2','ruled-3','ruled-4')));
 
   // ── Mutual-exclusive checkboxes ──
   function handleRecurring(val) {
