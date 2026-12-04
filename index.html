@@ -720,6 +720,38 @@
   }
   .status-open   { background: rgba(234,88,12,0.15); color: var(--orange); border-color: var(--orange); }
   .status-closed { background: rgba(22,163,74,0.15);  color: var(--green);  border-color: var(--green); }
+
+  /* ── PRINT PAGE-BREAK FIXES ── */
+  @media print {
+    /* Old rule targeted .card:nth-child(1/2) only — replaced by .sec-keep */
+    .card:nth-child(1), .card:nth-child(2) { break-inside: auto; page-break-inside: auto; }
+    /* Each section prints whole: if it won't fit, it moves to the next page instead of splitting */
+    .card.sec-keep { break-inside: avoid; page-break-inside: avoid; }
+    .card { overflow: visible; }
+    /* Empty action lists print ruled lines so the assignee can hand-write actions */
+    .action-list:empty {
+      display: block;
+      height: 66px;
+      background: repeating-linear-gradient(to bottom, transparent 0, transparent 21px, #9CA3AF 21px, #9CA3AF 22px);
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    /* Empty 5-Why rows get handwriting height */
+    .why-row { min-height: 34px; }
+    /* Attachments: never print the drop zone; drop the whole section when nothing is attached */
+    .attach-zone { display: none !important; }
+    #sec4:not(:has(.attach-item)) { display: none !important; }
+    /* Section 6 date — hide browser mm/dd/yyyy placeholder when blank */
+    input[type="date"].print-empty { color: transparent !important; }
+    /* Tighten Section 5 / 6 so the form stays on 2 pages */
+    .action-block { margin-bottom: 8px !important; }
+    #sec3 .action-block[style*="margin-top"] { margin-top: 10px !important; }
+    #sec5 .disp-btn { padding: 2px 4px; }
+    #sec5 .sig-cell { min-height: 40px; }
+    #sec6 .card-body > p { margin-bottom: 6px !important; }
+    #sec6 .field { margin-bottom: 8px !important; }
+    #sec6 div[style*="grid-template-columns:1fr 1fr 1fr"] { margin-bottom: 8px !important; }
+    #sc-voe { min-height: 42px !important; }
+  }
 </style>
 </head>
 <body>
@@ -784,7 +816,7 @@
   </div>
 
   <!-- ══ SECTION 1 — PROBLEM DEFINITION ══ -->
-  <div class="card">
+  <div class="card sec-keep" id="sec1">
     <div class="card-header">Section 1 — Problem Definition</div>
     <div class="card-body">
       <div class="field" style="margin-bottom:14px;">
@@ -829,7 +861,7 @@
   </div>
 
   <!-- ══ SECTION 2 — ROOT CAUSE ANALYSIS ══ -->
-  <div class="card">
+  <div class="card sec-keep" id="sec2">
     <div class="card-header">Section 2 — Root Cause Analysis (5-Why)</div>
     <div class="card-body">
 
@@ -896,7 +928,7 @@
   </div>
 
   <!-- ══ SECTION 3 — CORRECTIVE & PREVENTATIVE ACTIONS ══ -->
-  <div class="card">
+  <div class="card sec-keep" id="sec3">
     <div class="card-header">Section 3 — Corrective &amp; Preventative Actions</div>
     <div class="card-body">
 
@@ -923,7 +955,7 @@
   </div>
 
   <!-- ══ SECTION 4 — ATTACHMENTS ══ -->
-  <div class="card">
+  <div class="card" id="sec4">
     <div class="card-header">Section 4 — Attachments / Photos</div>
     <div class="card-body">
       <div class="attach-zone" id="attach-zone"
@@ -941,7 +973,7 @@
   </div>
 
   <!-- ══ SECTION 5 — APPROVAL / DISPOSITION ══ -->
-  <div class="card">
+  <div class="card sec-keep" id="sec5">
     <div class="card-header">Section 5 — Approval / Disposition</div>
     <div class="card-body">
       <table class="approval-grid">
@@ -1023,7 +1055,7 @@
   </div>
 
   <!-- ══ SECTION 6 — VERIFICATION OF EFFECTIVENESS ══ -->
-  <div class="card">
+  <div class="card sec-keep" id="sec6">
     <div class="card-header">Section 6 — Verification of Effectiveness</div>
     <div class="card-body">
       <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6;">
@@ -1401,6 +1433,11 @@
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshAllSigs);
   window.addEventListener('beforeprint', refreshAllSigs);
+  // Blank date fields: hide the browser's mm/dd/yyyy placeholder on print
+  function markEmptyDates() {
+    document.querySelectorAll('input[type="date"]').forEach(el => el.classList.toggle('print-empty', !el.value));
+  }
+  window.addEventListener('beforeprint', markEmptyDates);
 
   // ── Mutual-exclusive checkboxes ──
   function handleRecurring(val) {
@@ -1723,7 +1760,7 @@
 
   // ── Export JSON ──
   function downloadJSON() {
-    const data = { form: 'F-6000 Corrective Action Form', rev: 8, exported: new Date().toISOString(), ...collectData() };
+    const data = { form: 'F-6000 Corrective Action Form', rev: 11, exported: new Date().toISOString(), ...collectData() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
